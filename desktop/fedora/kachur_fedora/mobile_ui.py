@@ -24,7 +24,11 @@ MAP_PATH = "M112.3,135.8 L115.0,136.7 L110.8,137.5 L105.3,134.8 L108.9,136.1 L11
 
 
 def apply(window):
-    from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+    from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
+
+    # A compact, normally resizable window instead of a screen-height default.
+    window.set_default_size(420, 540)
+    window.set_resizable(True)
 
     toolbar = window.get_content()
     old_scroll = toolbar.get_content()
@@ -73,7 +77,7 @@ def apply(window):
 
     def page(name, caption):
         scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         for edge in ("top", "bottom", "start", "end"):
             getattr(content, "set_margin_" + edge)(16)
@@ -84,6 +88,7 @@ def apply(window):
     home = page("home", "VPN")
     diag = page("diagnostics", "Диагностика")
     servers = page("profiles", "Серверы")
+    old_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
     pages.add_named(old_scroll, "settings")
     # Strip the old heading and subtitle, keeping unknown version-specific settings intact.
     first = body.get_first_child()
@@ -92,7 +97,7 @@ def apply(window):
         first = body.get_first_child()
 
     stage = Gtk.Overlay()
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="420" height="198" viewBox="0 0 360 143">'
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="420" height="166" viewBox="0 0 360 143">'
            '<defs><radialGradient id="g"><stop stop-color="#425ec3"/>'
            '<stop offset="1" stop-color="#192142"/></radialGradient></defs>'
            '<path fill="url(#g)" fill-rule="evenodd" d="' + MAP_PATH + '"/></svg>')
@@ -100,7 +105,8 @@ def apply(window):
     stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(svg.encode()))
     map_image = Gtk.Picture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_stream(stream, None))
     map_image.set_content_fit(Gtk.ContentFit.CONTAIN)
-    map_image.set_size_request(-1, 198)
+    map_image.set_can_shrink(True)
+    map_image.set_size_request(-1, 166)
     stage.set_child(map_image)
     home.append(stage)
     hero.remove(window.power)
@@ -138,11 +144,19 @@ def apply(window):
             move(child, diag)
         child = following
     # Keep action feedback visible from every tab.
-    move(window.message, footer)
+    window.message.get_parent().remove(window.message)
+    message_scroll = Gtk.ScrolledWindow()
+    message_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    message_scroll.set_propagate_natural_height(True)
+    message_scroll.set_max_content_height(80)
+    window.message.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+    window.message.set_max_width_chars(34)
     window.message.set_margin_start(12)
     window.message.set_margin_end(12)
-    window.message.connect("notify::label", lambda w, *_: w.set_visible(bool(w.get_text())))
-    window.message.set_visible(bool(window.message.get_text()))
+    message_scroll.set_child(window.message)
+    footer.append(message_scroll)
+    window.message.connect("notify::label", lambda w, *_: message_scroll.set_visible(bool(w.get_text())))
+    message_scroll.set_visible(bool(window.message.get_text()))
 
     gear = Gtk.Button.new_from_icon_name("emblem-system-symbolic")
     gear.set_tooltip_text("Настройки")
